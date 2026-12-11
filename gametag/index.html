@@ -85,6 +85,17 @@ td.c{text-align:center;font-weight:800}
 .gametop{display:flex;justify-content:space-between;align-items:center}
 .gametop .back{padding:6px 0}
 .gtag{border-radius:999px;padding:4px 12px;font-size:13px;font-weight:800;background:var(--kid);color:#0b0d10}
+.sec{margin:16px 0 6px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.rw button.s-Attack{background:#3a2a0c;color:#fde68a}
+.rw button.s-Defend{background:#0f2e2a;color:#99f6e4}
+.rw button.s-Team{background:#2a1f3d;color:#e9d5ff}
+.tools3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:16px}
+.tools3 button{font-weight:800;padding:16px 6px;font-size:15px;margin:0}
+.recap{text-align:center;padding-top:28px}
+.recap .rk{font-size:48px;font-weight:900;color:var(--kid);margin-top:6px}
+.recap .rline{font-size:20px;font-weight:700;margin:22px 6px 10px;line-height:1.35}
+.recap .badges{justify-content:center;margin-top:18px}
+.recap .badge{font-size:18px;padding:12px 16px}
 .sect{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin:14px 0 4px}
 </style>
 </head>
@@ -92,7 +103,7 @@ td.c{text-align:center;font-weight:800}
 
 <!-- HOME -->
 <section id="home">
-  <h1>Game Tag <span class="muted" style="font-weight:400">v8</span></h1>
+  <h1>Game Tag <span class="muted" style="font-weight:400">v9</span></h1>
   <button class="primary" style="width:100%;font-size:18px;padding:18px" onclick="showNew()">+ New Game</button>
   <h2>Games</h2>
   <div id="gameList" class="list"></div>
@@ -149,12 +160,10 @@ td.c{text-align:center;font-weight:800}
     <button class="gfor" onclick="goalFor()">GOAL FOR</button>
     <button class="gag" onclick="goalAgainst()">Goal Against</button>
   </div>
-  <div class="actions" id="actGrid"></div>
-  <h2>Rewards</h2>
-  <div class="rw" id="rwGrid"></div>
-  <button class="chk" onclick="openChecklist()">Game checklist</button>
-  <div class="tools">
-    <button class="flag" onclick="flagTap()">⚑ Flag</button>
+  <div id="rwGrid"></div>
+  <div class="tools3">
+    <button class="chk" onclick="openChecklist()">✓ Checklist</button>
+    <button class="flag" onclick="teachTap()">⚑ Teach</button>
     <button class="undo" onclick="undo()">Undo</button>
   </div>
   <div class="feed" id="feed"></div>
@@ -167,8 +176,9 @@ td.c{text-align:center;font-weight:800}
   <h1 id="sTitle"></h1>
   <div class="muted" id="sSub"></div>
   <div class="card"><div style="font-size:34px;font-weight:800" id="sScore"></div><div id="sGoals" class="muted"></div></div>
-  <h2>Actions <span class="muted" style="text-transform:none">(parent only)</span></h2>
-  <div class="card"><table id="sTable"></table></div>
+  <button class="primary" style="width:100%" onclick="openRecap('ft')">Game card (share)</button>
+  <div id="sActWrap"><h2>Actions <span class="muted" style="text-transform:none">(parent only)</span></h2>
+  <div class="card"><table id="sTable"></table></div></div>
   <div id="sFlags"></div>
   <div id="sRewards"></div>
   <h2>Export</h2>
@@ -194,26 +204,29 @@ td.c{text-align:center;font-weight:800}
   <div class="card">
     <textarea id="wbOut" rows="8" readonly></textarea>
     <button style="width:100%;margin-top:8px" onclick="copyWatch()">Copy watchback list</button>
-    <p class="muted">Video times for goals, ✓ actions, 🎬 rewards and flags. Uses the kickoff offset above.</p>
+    <p class="muted">Video times for goals, 🎬 moments and teach moments. Uses the kickoff offset above.</p>
   </div>
   <button style="width:100%;margin-top:8px;background:#3a1717;color:#fecaca" onclick="deleteGame()">Delete game</button>
+</section>
+
+<!-- RECAP (kid-facing card at half time / full time) -->
+<section id="recap" class="hidden">
+  <div class="recap" id="rcBody"></div>
+  <button class="primary" style="width:100%;margin-top:22px;font-size:18px;padding:18px" onclick="shareRecap()">Share card</button>
+  <button style="width:100%;margin-top:8px" id="rcNext" onclick="recapNext()">Continue</button>
 </section>
 
 <!-- SETTINGS -->
 <section id="settings" class="hidden">
   <button class="back" onclick="go('home')">‹ Back</button>
   <h1>Settings</h1>
-  <label>Caysen actions (one per line)</label>
-  <textarea id="setC" rows="8"></textarea>
-  <label>Emmitt actions (one per line)</label>
-  <textarea id="setE" rows="8"></textarea>
   <div class="row">
     <div><label>Default half (min)</label><input id="setHalf" type="number" inputmode="numeric"></div>
     <div><label>Default look-back (sec)</label><input id="setLook" type="number" inputmode="numeric"></div>
   </div>
-  <label>Rewards (name | points | live or once | film)</label>
-  <textarea id="setR" rows="12"></textarea>
-  <p class="muted">live = tap during the game. once = game checklist. film = goes on the watchback list. Renaming an item can break the badge tied to it.</p>
+  <label>Game log (name | points | Attack, Defend, Team or Checklist | film)</label>
+  <textarea id="setR" rows="16"></textarea>
+  <p class="muted">Attack, Defend, Team = buttons on the game screen. Checklist = once per game. film = goes on the watchback list. Renaming an item can break the badge tied to it.</p>
   <div class="row">
     <div><label>Goal points</label><input id="setGP" type="number" inputmode="numeric"></div>
     <div><label>Assist points</label><input id="setAP" type="number" inputmode="numeric"></div>
@@ -221,7 +234,6 @@ td.c{text-align:center;font-weight:800}
   <button class="primary" style="width:100%;margin-top:14px" onclick="saveSettings()">Save</button>
   <h2>Backup</h2>
   <button style="width:100%" onclick="backupAll()">Export all games</button>
-  <p class="muted">Changes to actions apply to new games only.</p>
 </section>
 
 <div id="modal" class="modal hidden" onclick="if(event.target===this)closeModal()"><div class="sheet" id="sheet"></div></div>
@@ -237,35 +249,43 @@ const DEFAULTS={
   },
   half:30, look:10,
   goalPts:3, assistPts:2,
+  rwv:9,
+  // One log. Sections = what builds a player. film = lands on the watchback list.
   rewards:[
-    {name:'Shot on target',pts:2,when:'live',film:true},
-    {name:'Give and go / 1-2',pts:2,when:'live',film:true},
-    {name:'Took free kick / PK',pts:1,when:'live',film:true},
-    {name:'1v1 take-on',pts:1,when:'live',film:true},
-    {name:'Won it back fast',pts:2,when:'live',film:false},
-    {name:'Ball from net (losing)',pts:2,when:'live',film:false},
-    {name:'Celebrated with team',pts:1,when:'live',film:false},
-    {name:'Thumbs up to teammate',pts:1,when:'live',film:false},
-    {name:'Picked up a teammate',pts:2,when:'live',film:false},
-    {name:'Weak foot',pts:1,when:'live',film:false},
-    {name:"Captain's badge",pts:3,when:'once',film:false},
-    {name:'Warm-ups at game speed',pts:2,when:'once',film:false},
-    {name:'Vocal all game',pts:2,when:'once',film:false},
-    {name:"Shook goalie's hand",pts:2,when:'once',film:false},
-    {name:'Thanked supporters',pts:2,when:'once',film:false},
-    {name:'Packed own bag',pts:1,when:'once',film:false}
-  ]
+    {name:'Shot on target',pts:2,sec:'Attack',film:true},
+    {name:'Good pass',pts:1,sec:'Attack',film:true},
+    {name:'Beat a defender',pts:2,sec:'Attack',film:true},
+    {name:'Give and go / 1-2',pts:2,sec:'Attack',film:true},
+    {name:'Took free kick / PK',pts:1,sec:'Attack',film:true},
+    {name:'Weak foot',pts:1,sec:'Attack',film:true},
+    {name:'Won it back fast',pts:2,sec:'Defend',film:true},
+    {name:'Tracked back',pts:1,sec:'Defend',film:false},
+    {name:'Won a 50/50',pts:1,sec:'Defend',film:false},
+    {name:'Ball from net (losing)',pts:2,sec:'Defend',film:false},
+    {name:'Celebrated with team',pts:1,sec:'Team',film:false},
+    {name:'Picked up a teammate',pts:2,sec:'Team',film:false},
+    {name:'Thumbs up to teammate',pts:1,sec:'Team',film:false},
+    {name:"Captain's badge",pts:3,sec:'Checklist',film:false},
+    {name:'Warm-ups at game speed',pts:2,sec:'Checklist',film:false},
+    {name:'Vocal all game',pts:2,sec:'Checklist',film:false},
+    {name:"Shook goalie's hand",pts:2,sec:'Checklist',film:false},
+    {name:'Thanked supporters',pts:2,sec:'Checklist',film:false},
+    {name:'Packed own bag',pts:1,sec:'Checklist',film:false}
+  ].map(r=>Object.assign(r,{when:r.sec==='Checklist'?'once':'live'}))
 };
+const SECTIONS=['Attack','Defend','Team'];
+const SEC_LABEL={Attack:'Attack',Defend:'Defend & effort',Team:'Team & character'};
+const TEACH=['Effort','Decision','Pass','Shot','Defending','Other'];
 // Badges are what the boys see. No numbers. Tied to reward names above.
 const BADGES=[
   {icon:'🫡',name:'Captain',test:c=>c["Captain's badge"]},
   {icon:'🤝',name:'Class Act',test:c=>c["Shook goalie's hand"]&&c['Thanked supporters']},
   {icon:'📣',name:'Leader',test:c=>(c['Vocal all game']||0)+(c['Thumbs up to teammate']||0)+(c['Picked up a teammate']||0)>=2},
-  {icon:'🔋',name:'Engine',test:c=>(c['Won it back fast']||0)>=3},
+  {icon:'🔋',name:'Engine',test:c=>(c['Won it back fast']||0)+(c['Tracked back']||0)+(c['Won a 50/50']||0)>=3},
   {icon:'🔥',name:'Never Quit',test:c=>c['Ball from net (losing)']},
   {icon:'🎯',name:'Sharpshooter',test:c=>(c['Shot on target']||0)>=2||c._goal},
-  {icon:'🧠',name:'Playmaker',test:c=>(c['Give and go / 1-2']||0)>=2||c._assist},
-  {icon:'🦁',name:'Brave',test:c=>(c['1v1 take-on']||0)+(c['Weak foot']||0)+(c['Took free kick / PK']||0)>=3},
+  {icon:'🧠',name:'Playmaker',test:c=>(c['Good pass']||0)+(c['Give and go / 1-2']||0)>=3||c._assist},
+  {icon:'🦁',name:'Brave',test:c=>(c['Beat a defender']||0)+(c['1v1 take-on']||0)+(c['Weak foot']||0)+(c['Took free kick / PK']||0)>=3},
   {icon:'⚡',name:'Game Ready',test:c=>c['Warm-ups at game speed']&&c['Packed own bag']},
   {icon:'🙌',name:'Team First',test:c=>c['Celebrated with team']}
 ];
@@ -281,6 +301,7 @@ function load(){
     if(!s.rewards)s.rewards=JSON.parse(JSON.stringify(DEFAULTS.rewards));
     if(s.goalPts==null)s.goalPts=DEFAULTS.goalPts;
     if(s.assistPts==null)s.assistPts=DEFAULTS.assistPts;
+    if((s.rwv||0)<9){s.rewards=JSON.parse(JSON.stringify(DEFAULTS.rewards));s.rwv=9;}   // v9: new sectioned log
     return d;}}catch(e){}
   return {settings:JSON.parse(JSON.stringify(DEFAULTS)),games:[]};
 }
@@ -289,7 +310,7 @@ function save(){
 }
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function go(id){['home','newgame','game','summary','settings','rewards'].forEach(s=>document.getElementById(s).classList.toggle('hidden',s!==id));window.scrollTo(0,0);if(id==='home')renderHome();}
+function go(id){['home','newgame','game','summary','settings','rewards','recap'].forEach(s=>document.getElementById(s).classList.toggle('hidden',s!==id));window.scrollTo(0,0);if(id==='home')renderHome();}
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),1100);if(navigator.vibrate)navigator.vibrate(30);}
 
 /* ---------- time helpers ---------- */
@@ -388,12 +409,11 @@ function openGame(id){
   cur=db.games.find(g=>g.id===id);if(!cur)return;
   document.getElementById('gOpp').textContent=`vs ${cur.opp||'Opponent'}`;
   const gk=document.getElementById('gKid');gk.textContent=cur.kid;gk.className='gtag k-'+cur.kid;
-  document.getElementById('actGrid').innerHTML=cur.actions.map((a,i)=>
-    `<div class="act"><div class="name">${esc(a)}</div>
-     <button class="y" onclick="actTap(${i},'good')">✓</button>
-     <button class="n" onclick="actTap(${i},'work')">✗</button></div>`).join('');
-  document.getElementById('rwGrid').innerHTML=db.settings.rewards.map((r,i)=>r.when!=='live'?'':
-    `<button class="${r.film?'film':''}" onclick="rwTap(${i})">${r.film?'🎬 ':''}${esc(r.name)}</button>`).join('');
+  document.getElementById('rwGrid').innerHTML=SECTIONS.map(s=>{
+    const items=db.settings.rewards.map((r,i)=>[r,i]).filter(([r])=>r.sec===s);
+    return items.length?`<div class="sec">${SEC_LABEL[s]}</div><div class="rw">${items.map(([r,i])=>
+      `<button class="s-${s}" onclick="rwTap(${i})">${r.film?'🎬 ':''}${esc(r.name)}</button>`).join('')}</div>`:'';
+  }).join('');
   go('game');renderGame();
   clearInterval(tick);tick=setInterval(renderClock,500);
   requestWake();
@@ -467,7 +487,7 @@ function phaseTap(){
   const next=PHASES[PHASES.indexOf(ph)+1];
   addTag({type:'phase',phase:next},false);
   toast(PHASE_LABEL[next]);
-  if(next==='ft')setTimeout(()=>openSummary(cur.id),600);
+  if(next==='ht'||next==='ft')setTimeout(()=>openRecap(next),500);
 }
 function actTap(i,result){
   addTag({type:'action',action:cur.actions[i],result});
@@ -481,7 +501,7 @@ function rwTap(i){
 }
 function onceTag(name){return cur.tags.findIndex(t=>t.type==='reward'&&t.when==='once'&&t.action===name)}
 function openChecklist(){
-  const items=db.settings.rewards.map((r,i)=>[r,i]).filter(([r])=>r.when==='once');
+  const items=db.settings.rewards.map((r,i)=>[r,i]).filter(([r])=>r.sec==='Checklist');
   sheet(`<h3>Game checklist</h3><div class="opts">${items.map(([r,i])=>{const on=onceTag(r.name)>=0;
     return `<button class="${on?'on':''}" onclick="chkTap(${i})">${on?'✓ ':''}${esc(r.name)}</button>`;}).join('')}</div>
     <button style="width:100%;margin-top:10px" onclick="closeModal()">Done</button>`);
@@ -551,6 +571,70 @@ function saveFlag(wall,skip){
   cur.tags.push({id:uid(),wall,tapped:Date.now(),kid:cur.kid,type:'flag',note});
   save();renderGame();toast('Flagged');
 }
+/* ---------- teach moments (no points, go to watchback) ---------- */
+function teachTap(){
+  const wall=Date.now()-cur.look*1000;
+  sheet(`<h3>Teach moment</h3><input id="flagNote" placeholder="Quick note (optional)">
+    <div class="opts" style="grid-template-columns:1fr 1fr;margin-top:10px">${TEACH.map(b=>
+    `<button onclick="saveTeach(${wall},'${b}')">${b}</button>`).join('')}</div>`);
+}
+function saveTeach(wall,b){
+  const n=(document.getElementById('flagNote').value||'').trim();closeModal();
+  cur.tags.push({id:uid(),wall,tapped:Date.now(),kid:cur.kid,type:'flag',note:`Teach · ${b}${n?' · '+n:''}`});
+  save();renderGame();toast('Teach · '+b);
+}
+
+/* ---------- recap card (kid-facing, no numbers) ---------- */
+let recapKind='ft';
+const LINES={
+  'Captain':'You led the team today.',
+  'Class Act':'That handshake and that thank you. Class act.',
+  'Leader':'Your voice lifted the whole team.',
+  'Engine':'You never stopped working.',
+  'Never Quit':'Down a goal and you ran it back anyway. That is heart.',
+  'Sharpshooter':'You were dangerous every time you got near goal.',
+  'Playmaker':'You made everyone around you better.',
+  'Brave':'You were fearless taking people on.',
+  'Game Ready':'You came ready from the first whistle.',
+  'Team First':'Team first. That is who we are.'
+};
+function nick(k){return k==='Caysen'?'Cay':k==='Emmitt'?'Em':k}
+function recapLine(g,b){
+  const l=b.length?LINES[b[0].name]:'Keep working, keep growing.';
+  return `Proud of you, ${nick(g.kid)}. ${l}`;
+}
+function openRecap(kind){
+  recapKind=kind;const g=cur;const b=badgesFor(g);
+  const el=document.getElementById('rcBody');el.className='recap k-'+g.kid;
+  el.innerHTML=`<div class="muted">${kind==='ht'?'HALF TIME':'FULL TIME'} · vs ${esc(g.opp||'Opponent')}</div>
+    <div class="rk">${esc(g.kid)}</div>
+    <div class="badges">${badgeHtml(b)}</div>
+    <div class="rline">${esc(recapLine(g,b))}</div>
+    <div class="muted">God's got us 🙏🏽</div>`;
+  document.getElementById('rcNext').textContent=kind==='ht'?'Back to game':'Parent summary';
+  go('recap');
+}
+function recapNext(){if(recapKind==='ht')openGame(cur.id);else openSummary(cur.id);}
+function shareRecap(){
+  const g=cur,b=badgesFor(g),kc=g.kid==='Caysen'?'#38bdf8':'#facc15';
+  const c=document.createElement('canvas');c.width=1080;c.height=1350;const x=c.getContext('2d');
+  const F='-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
+  const fit=(t,w,size,wt)=>{do{x.font=`${wt} ${size}px ${F}`;size-=2;}while(x.measureText(t).width>w&&size>20);};
+  x.fillStyle='#0b0d10';x.fillRect(0,0,1080,1350);x.fillStyle=kc;x.fillRect(0,0,1080,18);
+  x.textAlign='center';x.fillStyle='#8a94a3';x.font=`800 34px ${F}`;x.fillText('SYN BROS',540,110);
+  const sub=(recapKind==='ht'?'HALF TIME':'FULL TIME')+' · vs '+(g.opp||'Opponent');
+  fit(sub,960,34,600);x.fillText(sub,540,165);
+  x.fillStyle=kc;fit(g.kid.toUpperCase(),960,150,900);x.fillText(g.kid.toUpperCase(),540,330);
+  let y=470;x.fillStyle='#f2f4f7';
+  if(b.length<=5){x.font=`800 56px ${F}`;b.forEach((bd,i)=>x.fillText(bd.icon+' '+bd.name,540,y+i*95));y+=b.length*95;}
+  else{x.font=`800 44px ${F}`;b.forEach((bd,i)=>x.fillText(bd.icon+' '+bd.name,i%2?790:290,y+Math.floor(i/2)*80));y+=Math.ceil(b.length/2)*80;}
+  x.font=`700 48px ${F}`;const words=recapLine(g,b).split(' ');let line='',ly=y+70;
+  words.forEach(w=>{const t=line?line+' '+w:w;if(x.measureText(t).width>920){x.fillText(line,540,ly);ly+=64;line=w;}else line=t;});
+  if(line)x.fillText(line,540,ly);
+  x.fillStyle='#8a94a3';x.font=`700 40px ${F}`;x.fillText("God's got us 🙏🏽",540,1270);
+  c.toBlob(blob=>shareFile(slug(g)+'_card.png',blob,'image/png'),'image/png');
+}
+
 function undo(){
   if(!cur.tags.length)return;
   const t=cur.tags.pop();save();renderGame();toast('Undid: '+tagLabel(t));
@@ -579,8 +663,9 @@ function openSummary(id){
     const n=g.tags.filter(t=>t.type==='action'&&t.action===a&&t.result==='work').length;
     return `<tr><td>${esc(a)}</td><td class="c good">${y}</td><td class="c bad">${n}</td></tr>`;}).join('');
   document.getElementById('sTable').innerHTML=`<tr><th>Action</th><th class="c">✓</th><th class="c">✗</th></tr>${rows}`;
+  document.getElementById('sActWrap').classList.toggle('hidden',!g.tags.some(t=>t.type==='action'));   // old v7 games only
   const flags=g.tags.filter(t=>t.type==='flag');
-  document.getElementById('sFlags').innerHTML=flags.length?`<h2>Flags</h2><div class="card">${flags.map(t=>`<div style="padding:6px 0">${fmt(gameClock(g,t.wall)||0)} · ${esc(t.note||'(no note)')}</div>`).join('')}</div>`:'';
+  document.getElementById('sFlags').innerHTML=flags.length?`<h2>Teach moments</h2><div class="card">${flags.map(t=>`<div style="padding:6px 0">${fmt(gameClock(g,t.wall)||0)} · ${esc(t.note||'(no note)')}</div>`).join('')}</div>`:'';
   document.getElementById('sRewards').innerHTML=renderRewards(g);
   document.getElementById('ytOffset').value=g.ytOffset||'';
   renderChapters();go('summary');
@@ -592,7 +677,7 @@ function renderChapters(){
   const k=phaseTime(g,'h1');
   if(!k){document.getElementById('ytOut').value='Kickoff was never tapped.';document.getElementById('wbOut').value='Kickoff was never tapped.';return;}
   const film=g.tags.filter(t=>(t.type==='reward'&&t.film)||(t.type==='action'&&t.result==='good')||t.type==='flag'||
-    (t.type==='goal_for'&&(t.scorer===g.kid||t.assist===g.kid)));
+    (t.type==='goal_for'&&(t.scorer===g.kid||t.assist===g.kid))).sort((a,b)=>a.wall-b.wall);
   document.getElementById('wbOut').value=film.length?film.map(t=>`${fmt(off+(t.wall-k)/1000)} ${tagLabel(t)}`).join('\n'):'Nothing tagged for watchback.';
   let f=0,a=0;const lines=['0:00 Pre-game'];
   g.tags.forEach(t=>{
@@ -704,22 +789,21 @@ function backupAll(){const d=new Date().toISOString().slice(0,10);shareFile(`gam
 
 /* ---------- settings ---------- */
 function showSettings(){
-  document.getElementById('setC').value=db.settings.actions.Caysen.join('\n');
-  document.getElementById('setE').value=db.settings.actions.Emmitt.join('\n');
   document.getElementById('setHalf').value=db.settings.half;
   document.getElementById('setLook').value=db.settings.look;
-  document.getElementById('setR').value=db.settings.rewards.map(r=>[r.name,r.pts,r.when].concat(r.film?['film']:[]).join(' | ')).join('\n');
+  document.getElementById('setR').value=db.settings.rewards.map(r=>[r.name,r.pts,r.sec].concat(r.film?['film']:[]).join(' | ')).join('\n');
   document.getElementById('setGP').value=db.settings.goalPts;
   document.getElementById('setAP').value=db.settings.assistPts;
   go('settings');
 }
 function saveSettings(){
   const lines=id=>document.getElementById(id).value.split('\n').map(s=>s.trim()).filter(Boolean);
-  db.settings.actions.Caysen=lines('setC');db.settings.actions.Emmitt=lines('setE');
   db.settings.half=+document.getElementById('setHalf').value||30;
   db.settings.look=Math.max(0,+document.getElementById('setLook').value||0);
-  db.settings.rewards=lines('setR').map(l=>l.split('|').map(x=>x.trim())).filter(p=>p[0]).map(p=>({
-    name:p[0],pts:Math.max(0,+p[1]||0),when:/once/i.test(p[2]||'')?'once':'live',film:p.slice(2).some(x=>/film/i.test(x))}));
+  db.settings.rewards=lines('setR').map(l=>l.split('|').map(x=>x.trim())).filter(p=>p[0]).map(p=>{
+    const raw=(p[2]||'').toLowerCase();
+    const sec=['Attack','Defend','Team','Checklist'].find(s=>s.toLowerCase()===raw)||(raw==='once'?'Checklist':'Team');
+    return {name:p[0],pts:Math.max(0,+p[1]||0),sec,when:sec==='Checklist'?'once':'live',film:p.slice(2).some(x=>/film/i.test(x))};});
   db.settings.goalPts=Math.max(0,+document.getElementById('setGP').value||0);
   db.settings.assistPts=Math.max(0,+document.getElementById('setAP').value||0);
   save();toast('Saved');go('home');
