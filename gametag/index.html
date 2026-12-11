@@ -103,7 +103,8 @@ td.c{text-align:center;font-weight:800}
 
 <!-- HOME -->
 <section id="home">
-  <h1>Game Tag <span class="muted" style="font-weight:400">v9</span></h1>
+  <h1>Game Tag <span class="muted" style="font-weight:400">v10</span></h1>
+  <div class="muted" id="syncLine" style="margin:-4px 0 12px;font-weight:700" onclick="showSettings()"></div>
   <button class="primary" style="width:100%;font-size:18px;padding:18px" onclick="showNew()">+ New Game</button>
   <h2>Games</h2>
   <div id="gameList" class="list"></div>
@@ -143,7 +144,7 @@ td.c{text-align:center;font-weight:800}
 <!-- GAME -->
 <section id="game" class="hidden">
   <div class="topbar">
-    <div class="gametop"><button class="back" onclick="leaveGame()">‹ Games</button><span class="gtag" id="gKid"></span></div>
+    <div class="gametop"><button class="back" onclick="leaveGame()">‹ Games</button><span class="muted" id="gSync" style="font-weight:800;font-size:12px"></span><span class="gtag" id="gKid"></span></div>
     <div class="clock">
       <div>
         <div class="time" id="gClock" onclick="clockTap()">--:--</div>
@@ -232,6 +233,19 @@ td.c{text-align:center;font-weight:800}
     <div><label>Assist points</label><input id="setAP" type="number" inputmode="numeric"></div>
   </div>
   <button class="primary" style="width:100%;margin-top:14px" onclick="saveSettings()">Save</button>
+  <h2>Family sync</h2>
+  <div class="card">
+    <div id="syncStat" style="font-weight:800"></div>
+    <label>Family code</label>
+    <input id="setSpace" placeholder="Tap Create, or paste the family code" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <div class="row" style="margin-top:8px">
+      <button onclick="document.getElementById('setSpace').value=newSpaceCode()">Create code</button>
+      <button class="primary" onclick="joinSpace(document.getElementById('setSpace').value)">Save & sync</button>
+    </div>
+    <button style="width:100%;margin-top:8px;background:#1e2a44;color:#bfdbfe;font-weight:700" onclick="copyInvite()">Copy code for Meg</button>
+    <button id="leaveBtn" style="width:100%;margin-top:8px" onclick="leaveSpace()">Turn off sync on this phone</button>
+    <p class="muted">Same code on both phones = same games, live taps, badges and points. Works offline and catches up when you have signal. Keep the code private.</p>
+  </div>
   <h2>Backup</h2>
   <button style="width:100%" onclick="backupAll()">Export all games</button>
 </section>
@@ -307,7 +321,125 @@ function load(){
 }
 function save(){
   try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){toast('Save failed: storage full?');}
+  syncDiff();
 }
+
+/* ---------- family sync (Supabase) ----------
+   Same family code on two phones = same games + live tags.
+   Every save diffs local data vs what was last synced and queues changes.
+   Queue survives offline and flushes when signal comes back. */
+const SB_URL='https://zrdtwiuekozfteaurrzp.supabase.co';
+const SB_KEY='sb_publishable_KFpa8NmzxgtF_r2UX2se_Q_8UoN1hbc';
+const SKEY='gametag_sync';
+let sync=loadSync(); let syncBusy=false; let syncErr=false; let flushT=null;
+function loadSync(){
+  let s;try{s=JSON.parse(localStorage.getItem(SKEY));}catch(e){}
+  s=s||{};s.dev=s.dev||uid();s.seen=s.seen||{g:{},t:{}};s.q=s.q||{g:{},t:{}};
+  return s;
+}
+function saveSync(){try{localStorage.setItem(SKEY,JSON.stringify(sync));}catch(e){}}
+const DEV=sync.dev;
+function gMeta(g){const m=Object.assign({},g);delete m.tags;return m;}
+function syncDiff(){
+  if(!sync.space)return;
+  const seen=sync.seen,q=sync.q,liveG={},liveT={};
+  db.games.forEach(g=>{
+    liveG[g.id]=1;const m=JSON.stringify(gMeta(g));
+    if(seen.g[g.id]!==m){q.g[g.id]={id:g.id,data:gMeta(g),deleted:false};seen.g[g.id]=m;}
+    g.tags.forEach(t=>{
+      liveT[t.id]=1;const s=g.id+'|'+JSON.stringify(t);
+      if(seen.t[t.id]!==s){q.t[t.id]={id:t.id,game_id:g.id,data:t,deleted:false};seen.t[t.id]=s;}
+    });
+  });
+  Object.keys(seen.g).forEach(id=>{if(!liveG[id]){q.g[id]={id,data:{},deleted:true};delete seen.g[id];}});
+  Object.keys(seen.t).forEach(id=>{if(!liveT[id]){q.t[id]={id,game_id:seen.t[id].split('|')[0],data:{},deleted:true};delete seen.t[id];}});
+  saveSync();
+  if(Object.keys(q.g).length||Object.keys(q.t).length){clearTimeout(flushT);flushT=setTimeout(syncNow,300);}
+  renderSyncLine();
+}
+async function rpc(fn,body){
+  const r=await fetch(`${SB_URL}/rest/v1/rpc/${fn}`,{method:'POST',
+    headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!r.ok)throw new Error(fn+' '+r.status);
+  return r.json();
+}
+async function flush(){
+  const games=Object.values(sync.q.g),tags=Object.values(sync.q.t);
+  if(!games.length&&!tags.length)return;
+  await rpc('gt_push',{p_space:sync.space,p_games:games,p_tags:tags});
+  games.forEach(x=>{if(sync.q.g[x.id]===x)delete sync.q.g[x.id];});   // keep anything changed mid-flight
+  tags.forEach(x=>{if(sync.q.t[x.id]===x)delete sync.q.t[x.id];});
+  saveSync();
+}
+async function pull(){
+  const r=await rpc('gt_pull',{p_space:sync.space,p_since:sync.since||null});
+  let changed=false;const byId={};db.games.forEach(g=>byId[g.id]=g);
+  (r.games||[]).forEach(row=>{
+    if(sync.q.g[row.id])return;                       // my unsent edit wins
+    const loc=byId[row.id];
+    if(row.deleted){
+      if(loc){db.games=db.games.filter(g=>g.id!==row.id);delete byId[row.id];changed=true;
+        if(cur&&cur.id===row.id){cur=null;go('home');toast('Game was deleted on the other phone');}}
+      delete sync.seen.g[row.id];return;
+    }
+    if(loc){Object.assign(loc,row.data,{tags:loc.tags});}
+    else{
+      // same game pasted on both phones before syncing: keep the shared one, drop my empty copy
+      const dup=db.games.find(g=>!sync.seen.g[g.id]&&g.kid===row.data.kid&&g.opp===row.data.opp&&g.sched===row.data.sched&&!g.tags.length);
+      if(dup)db.games=db.games.filter(g=>g!==dup);
+      const g=Object.assign({},row.data,{id:row.id,tags:[]});db.games.push(g);byId[g.id]=g;
+    }
+    sync.seen.g[row.id]=JSON.stringify(gMeta(byId[row.id]));changed=true;
+  });
+  const orphans=(sync.orphans||[]).concat(r.tags||[]);sync.orphans=[];
+  orphans.forEach(row=>{
+    if(sync.q.t[row.id])return;
+    const g=byId[row.game_id];
+    if(!g){if(!row.deleted)sync.orphans.push(row);return;}
+    const ix=g.tags.findIndex(t=>t.id===row.id);
+    if(row.deleted){if(ix>=0){g.tags.splice(ix,1);changed=true;}delete sync.seen.t[row.id];return;}
+    const s=g.id+'|'+JSON.stringify(row.data);
+    if(sync.seen.t[row.id]===s&&ix>=0)return;
+    if(ix>=0)g.tags[ix]=row.data;else g.tags.push(row.data);
+    g.tags.sort((a,b)=>a.wall-b.wall);sync.seen.t[row.id]=s;changed=true;
+  });
+  sync.since=new Date(Date.parse(r.now)-15000).toISOString();   // overlap so nothing slips between pulls
+  sync.last=Date.now();saveSync();
+  if(changed){
+    try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}
+    if(cur){const fresh=db.games.find(g=>g.id===cur.id);if(fresh)cur=fresh;}
+    if(cur&&!document.getElementById('game').classList.contains('hidden'))renderGame();
+    if(!document.getElementById('home').classList.contains('hidden'))renderHome();
+  }
+}
+async function syncNow(){
+  if(!sync.space||syncBusy)return;syncBusy=true;
+  try{await flush();await pull();syncErr=false;}catch(e){syncErr=true;}
+  syncBusy=false;renderSyncLine();
+}
+function renderSyncLine(){
+  const n=Object.keys(sync.q.g).length+Object.keys(sync.q.t).length;
+  const txt=!sync.space?'Sync off · set up in Settings':
+    syncErr||!navigator.onLine?`● Offline${n?` · ${n} waiting`:''} · saved on this phone`:
+    n?`● Syncing ${n}…`:`● Synced${sync.last?' '+new Date(sync.last).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}`;
+  const col=!sync.space?'var(--mute)':syncErr||!navigator.onLine?'var(--warn)':'var(--good)';
+  ['syncLine','gSync'].forEach(id=>{const el=document.getElementById(id);if(el){el.textContent=id==='gSync'&&sync.space?txt.split(' · ')[0]:id==='gSync'?'':txt;el.style.color=col;}});
+}
+function newSpaceCode(){const a=new Uint8Array(18);crypto.getRandomValues(a);return 'syn'+Array.from(a,b=>b.toString(36).padStart(2,'0')).join('').slice(0,30);}
+async function joinSpace(code){
+  code=(code||'').trim();
+  if(code.length<20){toast('Code is too short');return;}
+  sync.space=code;sync.since=null;sync.seen={g:{},t:{}};sync.q={g:{},t:{}};sync.orphans=[];saveSync();
+  toast('Syncing…');
+  try{await pull();syncErr=false;}catch(e){syncErr=true;}
+  save();        // queues everything on this phone that the family list doesn't have yet
+  await syncNow();
+  toast(syncErr?'Saved. Will sync when online':'Family sync on');
+}
+function leaveSpace(){sync.space=null;sync.since=null;sync.seen={g:{},t:{}};sync.q={g:{},t:{}};saveSync();renderSyncLine();showSettings();toast('Sync off');}
+setInterval(()=>{if(document.visibilityState==='visible')syncNow();},4000);
+window.addEventListener('online',syncNow);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow();});
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function go(id){['home','newgame','game','summary','settings','rewards','recap'].forEach(s=>document.getElementById(s).classList.toggle('hidden',s!==id));window.scrollTo(0,0);if(id==='home')renderHome();}
@@ -447,7 +579,7 @@ function setClock(){
   if(!raw||isNaN(secs)){toast('Enter mm:ss');return;}
   closeModal();const ph=phaseOf(cur);const now=Date.now();
   if(ph==='pre'){
-    cur.tags.push({id:uid(),wall:now-secs*1000,tapped:now,kid:cur.kid,type:'phase',phase:'h1'});
+    cur.tags.push({id:cur.id+'_h1',wall:now-secs*1000,tapped:now,kid:cur.kid,dev:DEV,type:'phase',phase:'h1'});
     cur.tags.sort((a,b)=>a.wall-b.wall);
   }else if(ph==='h1'){
     cur.tags.find(t=>t.type==='phase'&&t.phase==='h1').wall=now-secs*1000;
@@ -478,14 +610,15 @@ function tagLabel(t){
 }
 function addTag(o,useLook=true){
   const wall=Date.now()-(useLook?cur.look*1000:0);
-  cur.tags.push(Object.assign({id:uid(),wall,tapped:Date.now(),kid:cur.kid},o));
+  cur.tags.push(Object.assign({id:uid(),wall,tapped:Date.now(),kid:cur.kid,dev:DEV},o));
+  cur.tags.sort((a,b)=>a.wall-b.wall);
   save();renderGame();
 }
 function phaseTap(){
   const ph=phaseOf(cur);
   if(ph==='ft'){openSummary(cur.id);return;}
   const next=PHASES[PHASES.indexOf(ph)+1];
-  addTag({type:'phase',phase:next},false);
+  addTag({type:'phase',phase:next,id:cur.id+'_'+next},false);   // fixed id: both phones tapping Kickoff = one kickoff
   toast(PHASE_LABEL[next]);
   if(next==='ht'||next==='ft')setTimeout(()=>openRecap(next),500);
 }
@@ -580,7 +713,8 @@ function teachTap(){
 }
 function saveTeach(wall,b){
   const n=(document.getElementById('flagNote').value||'').trim();closeModal();
-  cur.tags.push({id:uid(),wall,tapped:Date.now(),kid:cur.kid,type:'flag',note:`Teach · ${b}${n?' · '+n:''}`});
+  cur.tags.push({id:uid(),wall,tapped:Date.now(),kid:cur.kid,dev:DEV,type:'flag',note:`Teach · ${b}${n?' · '+n:''}`});
+  cur.tags.sort((a,b)=>a.wall-b.wall);
   save();renderGame();toast('Teach · '+b);
 }
 
@@ -636,8 +770,11 @@ function shareRecap(){
 }
 
 function undo(){
-  if(!cur.tags.length)return;
-  const t=cur.tags.pop();save();renderGame();toast('Undid: '+tagLabel(t));
+  // undo MY last tap only, never the other phone's
+  let ix=-1,best=-1;
+  cur.tags.forEach((t,i)=>{if((!t.dev||t.dev===DEV)&&(t.tapped||t.wall)>=best){best=t.tapped||t.wall;ix=i;}});
+  if(ix<0){toast('Nothing to undo');return;}
+  const t=cur.tags.splice(ix,1)[0];save();renderGame();toast('Undid: '+tagLabel(t));
 }
 function sheet(html){document.getElementById('sheet').innerHTML=html;document.getElementById('modal').classList.remove('hidden');}
 function closeModal(){document.getElementById('modal').classList.add('hidden');}
@@ -788,7 +925,17 @@ function mergeTags(g,incoming){
 function backupAll(){const d=new Date().toISOString().slice(0,10);shareFile(`gametag_backup_${d}.json`,JSON.stringify(db,null,2),'application/json');}
 
 /* ---------- settings ---------- */
+async function copyInvite(){
+  if(!sync.space){toast('Create a code and tap Save & sync first');return;}
+  // iPhone home-screen apps don't share storage with Safari, so share the code (pasted in the app), not a link
+  try{await navigator.clipboard.writeText(sync.space);toast('Code copied');}
+  catch(e){toast('Copy the code from the box');}
+}
 function showSettings(){
+  document.getElementById('setSpace').value=sync.space||'';
+  document.getElementById('syncStat').textContent=sync.space?'On · this phone is synced':'Off · this phone only';
+  document.getElementById('syncStat').style.color=sync.space?'var(--good)':'var(--mute)';
+  document.getElementById('leaveBtn').classList.toggle('hidden',!sync.space);
   document.getElementById('setHalf').value=db.settings.half;
   document.getElementById('setLook').value=db.settings.look;
   document.getElementById('setR').value=db.settings.rewards.map(r=>[r.name,r.pts,r.sec].concat(r.film?['film']:[]).join(' | ')).join('\n');
@@ -812,7 +959,13 @@ function saveSettings(){
 /* ---------- boot ---------- */
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
-go('home');
+go('home');renderSyncLine();
+(function(){   // invite link: .../gametag/#join=CODE
+  const m=location.hash.match(/^#join=([A-Za-z0-9_-]{20,})$/);
+  if(m){history.replaceState(null,'',location.pathname);
+    if(sync.space!==m[1]&&(!sync.space||confirm('Switch this phone to the new family code?')))joinSpace(m[1]);}
+  else syncNow();
+})();
 </script>
 </body>
 </html>
