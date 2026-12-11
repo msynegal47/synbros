@@ -72,18 +72,40 @@ td.c{text-align:center;font-weight:800}
 .kidpick button{padding:22px;font-size:20px;font-weight:800;background:var(--panel)}
 .kidpick button.on{background:var(--accent);color:#04121c}
 .back{background:none;color:var(--accent);padding:10px 0}
+.rw{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rw button{background:#2a1f3d;color:#e9d5ff;font-weight:700;padding:16px 10px;font-size:15px}
+.rw button.film{background:#3a2a0c;color:#fde68a}
+.chk{width:100%;margin-top:8px;background:#2a1f3d;color:#e9d5ff;font-weight:800;padding:16px}
+.badges{display:flex;flex-wrap:wrap;gap:8px}
+.badge{background:#1e2a44;color:#fde68a;border-radius:999px;padding:10px 14px;font-weight:800}
+.sheet .opts button.on{background:var(--good);color:#04130a}
+.k-Caysen{--kid:#38bdf8} .k-Emmitt{--kid:#facc15}
+.list button.kid{border-left:6px solid var(--kid)}
+.kidname{color:var(--kid);font-weight:800}
+.gametop{display:flex;justify-content:space-between;align-items:center}
+.gametop .back{padding:6px 0}
+.gtag{border-radius:999px;padding:4px 12px;font-size:13px;font-weight:800;background:var(--kid);color:#0b0d10}
+.sect{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin:14px 0 4px}
 </style>
 </head>
 <body>
 
 <!-- HOME -->
 <section id="home">
-  <h1>Game Tag <span class="muted" style="font-weight:400">v7</span></h1>
+  <h1>Game Tag <span class="muted" style="font-weight:400">v8</span></h1>
   <button class="primary" style="width:100%;font-size:18px;padding:18px" onclick="showNew()">+ New Game</button>
   <h2>Games</h2>
   <div id="gameList" class="list"></div>
   <button style="width:100%;margin-top:16px;background:#1e2a44;color:#bfdbfe;font-weight:700" onclick="pasteGames()">Paste games</button>
+  <button style="width:100%;margin-top:8px;background:#2a1f3d;color:#e9d5ff;font-weight:700" onclick="showRewards()">★ Rewards</button>
   <button style="width:100%;margin-top:8px" onclick="showSettings()">Settings</button>
+</section>
+
+<!-- REWARDS (season) -->
+<section id="rewards" class="hidden">
+  <button class="back" onclick="go('home')">‹ Back</button>
+  <h1>Rewards</h1>
+  <div id="rwSeason"></div>
 </section>
 
 <!-- NEW GAME -->
@@ -110,6 +132,7 @@ td.c{text-align:center;font-weight:800}
 <!-- GAME -->
 <section id="game" class="hidden">
   <div class="topbar">
+    <div class="gametop"><button class="back" onclick="leaveGame()">‹ Games</button><span class="gtag" id="gKid"></span></div>
     <div class="clock">
       <div>
         <div class="time" id="gClock" onclick="clockTap()">--:--</div>
@@ -127,13 +150,15 @@ td.c{text-align:center;font-weight:800}
     <button class="gag" onclick="goalAgainst()">Goal Against</button>
   </div>
   <div class="actions" id="actGrid"></div>
+  <h2>Rewards</h2>
+  <div class="rw" id="rwGrid"></div>
+  <button class="chk" onclick="openChecklist()">Game checklist</button>
   <div class="tools">
     <button class="flag" onclick="flagTap()">⚑ Flag</button>
     <button class="undo" onclick="undo()">Undo</button>
   </div>
   <div class="feed" id="feed"></div>
   <button style="width:100%;margin-top:16px" onclick="openSummary(cur.id)">Summary / Export</button>
-  <button class="back" style="width:100%" onclick="leaveGame()">‹ Games</button>
 </section>
 
 <!-- SUMMARY -->
@@ -145,6 +170,7 @@ td.c{text-align:center;font-weight:800}
   <h2>Actions <span class="muted" style="text-transform:none">(parent only)</span></h2>
   <div class="card"><table id="sTable"></table></div>
   <div id="sFlags"></div>
+  <div id="sRewards"></div>
   <h2>Export</h2>
   <div class="card">
     <button class="primary" style="width:100%" onclick="exportCSV()">Export CSV (for film analysis)</button>
@@ -164,6 +190,12 @@ td.c{text-align:center;font-weight:800}
     <button style="width:100%;margin-top:8px" onclick="copyChapters()">Copy chapters</button>
     <p class="muted">Halves and goals only. Scout tags stay private.</p>
   </div>
+  <h2>Watchback list</h2>
+  <div class="card">
+    <textarea id="wbOut" rows="8" readonly></textarea>
+    <button style="width:100%;margin-top:8px" onclick="copyWatch()">Copy watchback list</button>
+    <p class="muted">Video times for goals, ✓ actions, 🎬 rewards and flags. Uses the kickoff offset above.</p>
+  </div>
   <button style="width:100%;margin-top:8px;background:#3a1717;color:#fecaca" onclick="deleteGame()">Delete game</button>
 </section>
 
@@ -178,6 +210,13 @@ td.c{text-align:center;font-weight:800}
   <div class="row">
     <div><label>Default half (min)</label><input id="setHalf" type="number" inputmode="numeric"></div>
     <div><label>Default look-back (sec)</label><input id="setLook" type="number" inputmode="numeric"></div>
+  </div>
+  <label>Rewards (name | points | live or once | film)</label>
+  <textarea id="setR" rows="12"></textarea>
+  <p class="muted">live = tap during the game. once = game checklist. film = goes on the watchback list. Renaming an item can break the badge tied to it.</p>
+  <div class="row">
+    <div><label>Goal points</label><input id="setGP" type="number" inputmode="numeric"></div>
+    <div><label>Assist points</label><input id="setAP" type="number" inputmode="numeric"></div>
   </div>
   <button class="primary" style="width:100%;margin-top:14px" onclick="saveSettings()">Save</button>
   <h2>Backup</h2>
@@ -196,8 +235,40 @@ const DEFAULTS={
     Caysen:['Run','Link-up','Pass','Shot','1v1','Press / Effort','IQ / Decision'],
     Emmitt:['Width','1v1','Cross / Cut-in','Shot','Track back','IQ / Decision']
   },
-  half:30, look:10
+  half:30, look:10,
+  goalPts:3, assistPts:2,
+  rewards:[
+    {name:'Shot on target',pts:2,when:'live',film:true},
+    {name:'Give and go / 1-2',pts:2,when:'live',film:true},
+    {name:'Took free kick / PK',pts:1,when:'live',film:true},
+    {name:'1v1 take-on',pts:1,when:'live',film:true},
+    {name:'Won it back fast',pts:2,when:'live',film:false},
+    {name:'Ball from net (losing)',pts:2,when:'live',film:false},
+    {name:'Celebrated with team',pts:1,when:'live',film:false},
+    {name:'Thumbs up to teammate',pts:1,when:'live',film:false},
+    {name:'Picked up a teammate',pts:2,when:'live',film:false},
+    {name:'Weak foot',pts:1,when:'live',film:false},
+    {name:"Captain's badge",pts:3,when:'once',film:false},
+    {name:'Warm-ups at game speed',pts:2,when:'once',film:false},
+    {name:'Vocal all game',pts:2,when:'once',film:false},
+    {name:"Shook goalie's hand",pts:2,when:'once',film:false},
+    {name:'Thanked supporters',pts:2,when:'once',film:false},
+    {name:'Packed own bag',pts:1,when:'once',film:false}
+  ]
 };
+// Badges are what the boys see. No numbers. Tied to reward names above.
+const BADGES=[
+  {icon:'🫡',name:'Captain',test:c=>c["Captain's badge"]},
+  {icon:'🤝',name:'Class Act',test:c=>c["Shook goalie's hand"]&&c['Thanked supporters']},
+  {icon:'📣',name:'Leader',test:c=>(c['Vocal all game']||0)+(c['Thumbs up to teammate']||0)+(c['Picked up a teammate']||0)>=2},
+  {icon:'🔋',name:'Engine',test:c=>(c['Won it back fast']||0)>=3},
+  {icon:'🔥',name:'Never Quit',test:c=>c['Ball from net (losing)']},
+  {icon:'🎯',name:'Sharpshooter',test:c=>(c['Shot on target']||0)>=2||c._goal},
+  {icon:'🧠',name:'Playmaker',test:c=>(c['Give and go / 1-2']||0)>=2||c._assist},
+  {icon:'🦁',name:'Brave',test:c=>(c['1v1 take-on']||0)+(c['Weak foot']||0)+(c['Took free kick / PK']||0)>=3},
+  {icon:'⚡',name:'Game Ready',test:c=>c['Warm-ups at game speed']&&c['Packed own bag']},
+  {icon:'🙌',name:'Team First',test:c=>c['Celebrated with team']}
+];
 const PHASES=['pre','h1','ht','h2','ft'];
 const PHASE_BTN={pre:'Kickoff',h1:'Half Time',ht:'2nd Half',h2:'Full Time',ft:'Game over · Summary'};
 const PHASE_LABEL={h1:'Kickoff',ht:'Half Time',h2:'2nd Half',ft:'Full Time'};
@@ -205,7 +276,12 @@ const PHASE_LABEL={h1:'Kickoff',ht:'Half Time',h2:'2nd Half',ft:'Full Time'};
 let db=load(); let cur=null; let pickedKid=null; let tick=null; let wake=null; let summaryFrom='home';
 
 function load(){
-  try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.games)return d;}catch(e){}
+  try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.games){
+    const s=d.settings;   // v8: add reward settings to existing installs
+    if(!s.rewards)s.rewards=JSON.parse(JSON.stringify(DEFAULTS.rewards));
+    if(s.goalPts==null)s.goalPts=DEFAULTS.goalPts;
+    if(s.assistPts==null)s.assistPts=DEFAULTS.assistPts;
+    return d;}}catch(e){}
   return {settings:JSON.parse(JSON.stringify(DEFAULTS)),games:[]};
 }
 function save(){
@@ -213,7 +289,7 @@ function save(){
 }
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function go(id){['home','newgame','game','summary','settings'].forEach(s=>document.getElementById(s).classList.toggle('hidden',s!==id));window.scrollTo(0,0);if(id==='home')renderHome();}
+function go(id){['home','newgame','game','summary','settings','rewards'].forEach(s=>document.getElementById(s).classList.toggle('hidden',s!==id));window.scrollTo(0,0);if(id==='home')renderHome();}
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),1100);if(navigator.vibrate)navigator.vibrate(30);}
 
 /* ---------- time helpers ---------- */
@@ -244,15 +320,20 @@ function score(g){let f=0,a=0;g.tags.forEach(t=>{if(t.type==='goal_for')f++;if(t
 function renderHome(){
   const el=document.getElementById('gameList');
   if(!db.games.length){el.innerHTML='<p class="muted">No games yet.</p>';return;}
-  const up=db.games.filter(g=>phaseOf(g)==='pre').sort((a,b)=>gameDate(a)-gameDate(b));
-  const rest=db.games.filter(g=>phaseOf(g)!=='pre').sort((a,b)=>gameDate(b)-gameDate(a));
-  el.innerHTML=up.concat(rest).map(g=>{
+  // Upcoming = not started and not more than 3h past its time. Older unstarted games drop to Past as "Not tracked".
+  const stale=g=>phaseOf(g)==='pre'&&gameDate(g)<Date.now()-3*3600*1000;
+  const up=db.games.filter(g=>phaseOf(g)==='pre'&&!stale(g)).sort((a,b)=>gameDate(a)-gameDate(b));
+  const rest=db.games.filter(g=>phaseOf(g)!=='pre'||stale(g)).sort((a,b)=>gameDate(b)-gameDate(a));
+  const row=g=>{
     const [f,a]=score(g);const ph=phaseOf(g);
     const d=new Date(gameDate(g)).toLocaleString([], ph==='pre'&&g.sched?{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}:{month:'short',day:'numeric'});
-    return `<button onclick="${ph==='ft'?`openSummary('${g.id}')`:`openGame('${g.id}')`}">
-      <div style="font-weight:800">${esc(g.kid)} vs ${esc(g.opp||'Opponent')} · ${f}-${a}</div>
-      <div class="muted">${d}${g.event?' · '+esc(g.event):''} · ${ph==='ft'?'Final':ph==='pre'?'Upcoming':'In progress'}</div></button>`;
-  }).join('');
+    const st=ph==='ft'?'Final':ph!=='pre'?'In progress':stale(g)?'Not tracked':'Upcoming';
+    return `<button class="kid k-${esc(g.kid)}" onclick="${ph==='ft'?`openSummary('${g.id}')`:`openGame('${g.id}')`}">
+      <div style="font-weight:800"><span class="kidname">${esc(g.kid)}</span> vs ${esc(g.opp||'Opponent')}${ph==='pre'?'':' · '+f+'-'+a}</div>
+      <div class="muted">${d}${g.event?' · '+esc(g.event):''} · ${st}</div></button>`;
+  };
+  el.innerHTML=(up.length?`<div class="sect">Upcoming</div>${up.map(row).join('')}`:'')+
+    (rest.length?`<div class="sect">Past</div>${rest.map(row).join('')}`:'');
 }
 
 /* ---------- new game ---------- */
@@ -305,11 +386,14 @@ function createGame(){
 /* ---------- game ---------- */
 function openGame(id){
   cur=db.games.find(g=>g.id===id);if(!cur)return;
-  document.getElementById('gOpp').textContent=`${cur.kid} vs ${cur.opp||'Opponent'}`;
+  document.getElementById('gOpp').textContent=`vs ${cur.opp||'Opponent'}`;
+  const gk=document.getElementById('gKid');gk.textContent=cur.kid;gk.className='gtag k-'+cur.kid;
   document.getElementById('actGrid').innerHTML=cur.actions.map((a,i)=>
     `<div class="act"><div class="name">${esc(a)}</div>
      <button class="y" onclick="actTap(${i},'good')">✓</button>
      <button class="n" onclick="actTap(${i},'work')">✗</button></div>`).join('');
+  document.getElementById('rwGrid').innerHTML=db.settings.rewards.map((r,i)=>r.when!=='live'?'':
+    `<button class="${r.film?'film':''}" onclick="rwTap(${i})">${r.film?'🎬 ':''}${esc(r.name)}</button>`).join('');
   go('game');renderGame();
   clearInterval(tick);tick=setInterval(renderClock,500);
   requestWake();
@@ -369,6 +453,7 @@ function tagLabel(t){
   if(t.type==='goal_for')return `GOAL ${t.scorer}${t.assist&&t.assist!=='None'?' (A: '+t.assist+')':''}`;
   if(t.type==='goal_against')return 'Goal against';
   if(t.type==='flag')return '⚑ '+(t.note||'Flag');
+  if(t.type==='reward')return (t.film?'🎬 ':'★ ')+t.action;
   return `${t.action} ${t.result==='good'?'✓':'✗'}`;
 }
 function addTag(o,useLook=true){
@@ -387,6 +472,60 @@ function phaseTap(){
 function actTap(i,result){
   addTag({type:'action',action:cur.actions[i],result});
   toast(`${cur.actions[i]} ${result==='good'?'✓':'✗'}`);
+}
+/* ---------- rewards ---------- */
+function rwTap(i){
+  const r=db.settings.rewards[i];
+  addTag({type:'reward',action:r.name,pts:r.pts,film:!!r.film,when:'live'});
+  toast('★ '+r.name);
+}
+function onceTag(name){return cur.tags.findIndex(t=>t.type==='reward'&&t.when==='once'&&t.action===name)}
+function openChecklist(){
+  const items=db.settings.rewards.map((r,i)=>[r,i]).filter(([r])=>r.when==='once');
+  sheet(`<h3>Game checklist</h3><div class="opts">${items.map(([r,i])=>{const on=onceTag(r.name)>=0;
+    return `<button class="${on?'on':''}" onclick="chkTap(${i})">${on?'✓ ':''}${esc(r.name)}</button>`;}).join('')}</div>
+    <button style="width:100%;margin-top:10px" onclick="closeModal()">Done</button>`);
+}
+function chkTap(i){
+  const r=db.settings.rewards[i];const ix=onceTag(r.name);
+  if(ix>=0){cur.tags.splice(ix,1);save();renderGame();toast('Removed');}
+  else{addTag({type:'reward',action:r.name,pts:r.pts,film:!!r.film,when:'once'},false);toast('★ '+r.name);}
+  openChecklist();
+}
+function rwCounts(g){
+  const c={};
+  g.tags.forEach(t=>{
+    if(t.type==='reward')c[t.action]=(c[t.action]||0)+1;
+    if(t.type==='goal_for'){if(t.scorer===g.kid)c._goal=(c._goal||0)+1;if(t.assist===g.kid)c._assist=(c._assist||0)+1;}
+  });
+  return c;
+}
+function gamePoints(g){
+  const c=rwCounts(g);let p=0;
+  g.tags.forEach(t=>{if(t.type==='reward')p+=(+t.pts||0);});
+  return p+(c._goal||0)*db.settings.goalPts+(c._assist||0)*db.settings.assistPts;
+}
+function badgesFor(g){const c=rwCounts(g);return BADGES.filter(b=>b.test(c));}
+function badgeHtml(list){return list.length?list.map(b=>`<span class="badge">${b.icon} ${esc(b.name)}</span>`).join(''):'<span class="muted">No badges yet</span>';}
+function renderRewards(g){
+  const c=rwCounts(g);
+  const rows=Object.keys(c).filter(k=>k[0]!=='_').map(k=>`<tr><td>${esc(k)}</td><td class="c">${c[k]}</td></tr>`)
+    .concat(c._goal?[`<tr><td>Goal</td><td class="c">${c._goal}</td></tr>`]:[])
+    .concat(c._assist?[`<tr><td>Assist</td><td class="c">${c._assist}</td></tr>`]:[]).join('');
+  return `<h2>Badges</h2><div class="card badges">${badgeHtml(badgesFor(g))}</div>
+    <h2>Points <span class="muted" style="text-transform:none">(parent only)</span></h2>
+    <div class="card"><div style="font-size:28px;font-weight:800">★ ${gamePoints(g)}</div>${rows?`<table>${rows}</table>`:''}</div>`;
+}
+function showRewards(){
+  document.getElementById('rwSeason').innerHTML=KIDS.map(k=>{
+    const gs=db.games.filter(g=>g.kid===k);
+    const pts=gs.reduce((a,g)=>a+gamePoints(g),0);
+    const seen={};gs.forEach(g=>badgesFor(g).forEach(b=>seen[b.name]=b));
+    return `<div class="card"><div style="font-size:22px;font-weight:800">${k}</div>
+      <div class="badges" style="margin:12px 0">${badgeHtml(Object.values(seen))}</div>
+      <button class="undo" style="width:100%" onclick="this.textContent='★ ${pts} season points'">Parent: show points</button></div>`;
+  }).join('');
+  go('rewards');
 }
 function goalAgainst(){addTag({type:'goal_against'});toast('Goal against');}
 function goalFor(){
@@ -442,6 +581,7 @@ function openSummary(id){
   document.getElementById('sTable').innerHTML=`<tr><th>Action</th><th class="c">✓</th><th class="c">✗</th></tr>${rows}`;
   const flags=g.tags.filter(t=>t.type==='flag');
   document.getElementById('sFlags').innerHTML=flags.length?`<h2>Flags</h2><div class="card">${flags.map(t=>`<div style="padding:6px 0">${fmt(gameClock(g,t.wall)||0)} · ${esc(t.note||'(no note)')}</div>`).join('')}</div>`:'';
+  document.getElementById('sRewards').innerHTML=renderRewards(g);
   document.getElementById('ytOffset').value=g.ytOffset||'';
   renderChapters();go('summary');
 }
@@ -450,7 +590,10 @@ document.addEventListener('input',e=>{if(e.target.id==='ytOffset'&&cur){cur.ytOf
 function renderChapters(){
   const g=cur;const off=parseClock(document.getElementById('ytOffset').value);
   const k=phaseTime(g,'h1');
-  if(!k){document.getElementById('ytOut').value='Kickoff was never tapped.';return;}
+  if(!k){document.getElementById('ytOut').value='Kickoff was never tapped.';document.getElementById('wbOut').value='Kickoff was never tapped.';return;}
+  const film=g.tags.filter(t=>(t.type==='reward'&&t.film)||(t.type==='action'&&t.result==='good')||t.type==='flag'||
+    (t.type==='goal_for'&&(t.scorer===g.kid||t.assist===g.kid)));
+  document.getElementById('wbOut').value=film.length?film.map(t=>`${fmt(off+(t.wall-k)/1000)} ${tagLabel(t)}`).join('\n'):'Nothing tagged for watchback.';
   let f=0,a=0;const lines=['0:00 Pre-game'];
   g.tags.forEach(t=>{
     let label=null;
@@ -465,6 +608,10 @@ async function copyChapters(){
   const v=document.getElementById('ytOut').value;
   try{await navigator.clipboard.writeText(v);toast('Copied');}catch(e){const ta=document.getElementById('ytOut');ta.select();document.execCommand('copy');toast('Copied');}
 }
+async function copyWatch(){
+  const v=document.getElementById('wbOut').value;
+  try{await navigator.clipboard.writeText(v);toast('Copied');}catch(e){const ta=document.getElementById('wbOut');ta.select();document.execCommand('copy');toast('Copied');}
+}
 function deleteGame(){
   if(!confirm('Delete this game and all its tags?'))return;
   db.games=db.games.filter(g=>g.id!==cur.id);save();cur=null;go('home');
@@ -474,12 +621,12 @@ function deleteGame(){
 function slug(g){const d=new Date(gameDate(g));return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}_${g.kid}_vs_${(g.opp||'opp').replace(/[^a-z0-9]+/gi,'-')}`;}
 function csvCell(v){v=v==null?'':String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
 function buildCSV(g){
-  const head=['game_id','kid','opponent','event','tag_id','type','action','result','scorer','assist','note','half','game_clock','game_clock_sec','sec_from_kickoff','wall_time_iso','local_time','lookback_sec'];
+  const head=['game_id','kid','opponent','event','tag_id','type','action','result','scorer','assist','note','half','game_clock','game_clock_sec','sec_from_kickoff','wall_time_iso','local_time','lookback_sec','points','film','reward_when'];
   const rows=g.tags.map(t=>{
     const c=gameClock(g,t.wall),sk=sinceKick(g,t.wall);
     return [g.id,g.kid,g.opp,g.event,t.id,t.type==='phase'?'phase_'+t.phase:t.type,t.action||'',t.result||'',t.scorer||'',t.assist||'',t.note||'',
       halfOf(g,t.wall),c==null?'':fmt(c),c==null?'':Math.round(c),sk==null?'':Math.round(sk),
-      new Date(t.wall).toISOString(),new Date(t.wall).toLocaleTimeString(),t.type==='phase'?0:g.look].map(csvCell).join(',');
+      new Date(t.wall).toISOString(),new Date(t.wall).toLocaleTimeString(),t.type==='phase'||t.when==='once'?0:g.look,t.pts??'',t.film?'1':'',t.when||''].map(csvCell).join(',');
   });
   return [head.join(','),...rows].join('\n');
 }
@@ -517,6 +664,7 @@ function tagsFromCSV(text){
     else t.type=r.type;
     if(r.action)t.action=r.action;if(r.result)t.result=r.result;
     if(r.scorer)t.scorer=r.scorer;if(r.assist)t.assist=r.assist;if(r.note)t.note=r.note;
+    if(r.points)t.pts=+r.points;if(r.film==='1')t.film=true;if(r.reward_when)t.when=r.reward_when;
     return t;
   }).filter(Boolean);
 }
@@ -544,6 +692,8 @@ function mergeTags(g,incoming){
     if(t.type==='phase'&&phaseTime(g,t.phase)){skipped++;return;}       // keep my whistle taps
     if((t.type==='goal_for'||t.type==='goal_against')&&
        g.tags.some(x=>x.type===t.type&&Math.abs(x.wall-t.wall)<NEAR)){skipped++;return;}
+    if(t.type==='reward'&&g.tags.some(x=>x.type==='reward'&&x.action===t.action&&
+       (t.when==='once'||Math.abs(x.wall-t.wall)<NEAR))){skipped++;return;}   // same reward on both phones
     if(t.type==='action'&&t.action&&!g.actions.includes(t.action))g.actions.push(t.action);
     t.kid=g.kid;t.imported=true;g.tags.push(t);ids.add(t.id);added++;
   });
@@ -558,6 +708,9 @@ function showSettings(){
   document.getElementById('setE').value=db.settings.actions.Emmitt.join('\n');
   document.getElementById('setHalf').value=db.settings.half;
   document.getElementById('setLook').value=db.settings.look;
+  document.getElementById('setR').value=db.settings.rewards.map(r=>[r.name,r.pts,r.when].concat(r.film?['film']:[]).join(' | ')).join('\n');
+  document.getElementById('setGP').value=db.settings.goalPts;
+  document.getElementById('setAP').value=db.settings.assistPts;
   go('settings');
 }
 function saveSettings(){
@@ -565,6 +718,10 @@ function saveSettings(){
   db.settings.actions.Caysen=lines('setC');db.settings.actions.Emmitt=lines('setE');
   db.settings.half=+document.getElementById('setHalf').value||30;
   db.settings.look=Math.max(0,+document.getElementById('setLook').value||0);
+  db.settings.rewards=lines('setR').map(l=>l.split('|').map(x=>x.trim())).filter(p=>p[0]).map(p=>({
+    name:p[0],pts:Math.max(0,+p[1]||0),when:/once/i.test(p[2]||'')?'once':'live',film:p.slice(2).some(x=>/film/i.test(x))}));
+  db.settings.goalPts=Math.max(0,+document.getElementById('setGP').value||0);
+  db.settings.assistPts=Math.max(0,+document.getElementById('setAP').value||0);
   save();toast('Saved');go('home');
 }
 
