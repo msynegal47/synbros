@@ -103,7 +103,7 @@ td.c{text-align:center;font-weight:800}
 
 <!-- HOME -->
 <section id="home">
-  <h1>Game Tag <span class="muted" style="font-weight:400">v10</span></h1>
+  <h1>Game Tag <span class="muted" style="font-weight:400">v11</span></h1>
   <div class="muted" id="syncLine" style="margin:-4px 0 12px;font-weight:700" onclick="showSettings()"></div>
   <button class="primary" style="width:100%;font-size:18px;padding:18px" onclick="showNew()">+ New Game</button>
   <h2>Games</h2>
@@ -178,6 +178,7 @@ td.c{text-align:center;font-weight:800}
   <div class="muted" id="sSub"></div>
   <div class="card"><div style="font-size:34px;font-weight:800" id="sScore"></div><div id="sGoals" class="muted"></div></div>
   <button class="primary" style="width:100%" onclick="openRecap('ft')">Game card (share)</button>
+  <button id="fixEndBtn" style="width:100%;margin-top:8px" onclick="fixEndSheet()">Ended early? Fix end time</button>
   <div id="sActWrap"><h2>Actions <span class="muted" style="text-transform:none">(parent only)</span></h2>
   <div class="card"><table id="sTable"></table></div></div>
   <div id="sFlags"></div>
@@ -614,10 +615,20 @@ function addTag(o,useLook=true){
   cur.tags.sort((a,b)=>a.wall-b.wall);
   save();renderGame();
 }
-function phaseTap(){
+function phaseTap(force){
   const ph=phaseOf(cur);
   if(ph==='ft'){openSummary(cur.id);return;}
   const next=PHASES[PHASES.indexOf(ph)+1];
+  // guard: ending a half more than 3 min before the half length asks first
+  if(!force&&(next==='ht'||next==='ft')){
+    const el=(Date.now()-phaseTime(cur,next==='ht'?'h1':'h2'))/1000;
+    if(el<cur.half*60-180){
+      sheet(`<h3>${PHASE_LABEL[next]}?</h3><p class="muted" style="margin:6px 0 12px">Clock shows ${fmtM(el)} of ${cur.half}:00.</p>
+        <div class="opts"><button onclick="closeModal();phaseTap(true)">Yes, ${PHASE_LABEL[next]}</button>
+        <button onclick="closeModal()">Keep playing</button></div>`);
+      return;
+    }
+  }
   addTag({type:'phase',phase:next,id:cur.id+'_'+next},false);   // fixed id: both phones tapping Kickoff = one kickoff
   toast(PHASE_LABEL[next]);
   if(next==='ht'||next==='ft')setTimeout(()=>openRecap(next),500);
@@ -785,17 +796,41 @@ function releaseWake(){try{wake&&wake.release();}catch(e){}wake=null;}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cur&&!document.getElementById('game').classList.contains('hidden'))requestWake();});
 
 /* ---------- summary ---------- */
+/* ---------- fix an early Full Time ---------- */
+function fixEndSheet(){
+  const h2=phaseTime(cur,'h2'),ft=phaseTime(cur,'ft');
+  sheet(`<h3>Fix end time</h3>
+    <label>2nd half clock when the game really ended</label>
+    <input id="endIn" inputmode="numeric" value="${fmtM((ft-h2)/1000)}">
+    <div class="opts" style="margin-top:10px">
+      <button onclick="fixEnd()">Save end time</button>
+      <button onclick="reopenGame()">Reopen game (still playing)</button>
+    </div>`);
+}
+function fixEnd(){
+  const raw=(document.getElementById('endIn').value||'').trim();
+  const secs=raw.includes(':')?parseClock(raw):(+raw)*60;
+  if(!raw||isNaN(secs)||secs<=0){toast('Enter mm:ss');return;}
+  const t=cur.tags.find(t=>t.type==='phase'&&t.phase==='ft');
+  t.wall=phaseTime(cur,'h2')+secs*1000;t.tapped=Date.now();
+  cur.tags.sort((a,b)=>a.wall-b.wall);save();closeModal();openSummary(cur.id);toast('End time fixed');
+}
+function reopenGame(){
+  cur.tags=cur.tags.filter(t=>!(t.type==='phase'&&t.phase==='ft'));
+  save();closeModal();openGame(cur.id);toast('Game reopened');
+}
 function openSummary(id){
   const g=db.games.find(x=>x.id===id);if(!g)return;
   summaryFrom=(cur&&cur.id===id&&phaseOf(g)!=='ft')?'game':'home';
   if(summaryFrom==='home'){clearInterval(tick);releaseWake();}
   cur=g;const [f,a]=score(g);
+  document.getElementById('fixEndBtn').classList.toggle('hidden',!(phaseOf(g)==='ft'&&phaseTime(g,'h2')));
   document.getElementById('sTitle').textContent=`${g.kid} vs ${g.opp||'Opponent'}`;
   document.getElementById('sSub').textContent=new Date(gameDate(g)).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})+(g.event?' · '+g.event:'');
   document.getElementById('sScore').textContent=`${f}-${a}`;
   const goals=g.tags.filter(t=>t.type==='goal_for'||t.type==='goal_against');
   document.getElementById('sGoals').innerHTML=goals.map(t=>`${fmt(gameClock(g,t.wall)||0)} ${esc(tagLabel(t))}`).join('<br>')||'No goals';
-  const rows=g.actions.map(a=>{
+  const rows=(g.actions||[]).map(a=>{
     const y=g.tags.filter(t=>t.type==='action'&&t.action===a&&t.result==='good').length;
     const n=g.tags.filter(t=>t.type==='action'&&t.action===a&&t.result==='work').length;
     return `<tr><td>${esc(a)}</td><td class="c good">${y}</td><td class="c bad">${n}</td></tr>`;}).join('');
