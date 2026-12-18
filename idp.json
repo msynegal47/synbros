@@ -1,0 +1,34 @@
+{
+  "updated": "2026-12-17",
+  "note": "Source of truth for each boy's coach plan. Game Tag builds its Focus buttons from this. The film pipeline clips type=focus tags into Film_Review/Focus/<bucket>. Mirror: Syn Bros project docs synbros-idp/*.md",
+  "kids": {
+    "Emmitt": {
+      "role": "Left wing",
+      "coach": "JZ",
+      "source": "Mid-year check-in, Dec 2026",
+      "kid_line": "Left-foot crosses. Check in to get free. Hunt the ball.",
+      "focus": [
+        {"id": "lcross", "name": "L-foot cross", "bucket": "passes", "graded": true, "film": true, "pts": 2,
+         "look_for": "Left foot, look up, pick a spot: near post, penalty spot, back post"},
+        {"id": "checkin", "name": "Check in to receive", "bucket": "decisions", "graded": true, "film": true, "pts": 1,
+         "look_for": "Gets the ball from his left back by checking inside, not just short or long, so his marker (usually their right back or right winger) can't stay with him"},
+        {"id": "spacing", "name": "Weak-side spacing", "bucket": "decisions", "graded": true, "film": true, "pts": 1,
+         "look_for": "Ball on the far side: holds width or finds the gap at the back post instead of drifting to the ball"},
+        {"id": "hunt", "name": "Hunt the ball", "bucket": "effort", "graded": false, "film": true, "pts": 2,
+         "look_for": "Presses, wins 50/50s, demands it"}
+      ],
+      "strength": [
+        {"id": "cutin", "name": "Cut-in R shot", "bucket": "shots", "graded": false, "film": true, "pts": 2, "graphics": true,
+         "look_for": "Cuts in off the left onto his right foot and shoots"}
+      ]
+    },
+    "Caysen": {
+      "role": "Striker",
+      "coach": "Don",
+      "status": "Waiting on mid-year check-in with Don",
+      "kid_line": "",
+      "focus": [],
+      "strength": []
+    }
+  }
+}

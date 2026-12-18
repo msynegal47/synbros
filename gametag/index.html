@@ -89,6 +89,11 @@ td.c{text-align:center;font-weight:800}
 .rw button.s-Attack{background:#3a2a0c;color:#fde68a}
 .rw button.s-Defend{background:#0f2e2a;color:#99f6e4}
 .rw button.s-Team{background:#2a1f3d;color:#e9d5ff}
+.rw button.s-Focus{background:#0c2a3a;color:#bae6fd}
+.fx{display:grid;grid-template-columns:1fr 64px 64px;gap:8px;margin-bottom:8px}
+.fx span{display:flex;align-items:center;padding:0 12px;background:#0c2a3a;color:#bae6fd;font-weight:800;border-radius:12px;font-size:15px}
+.fx button{font-weight:800;font-size:20px;padding:14px 0}
+.fx .ok{background:#14532d;color:#bbf7d0}.fx .no{background:#3b1d1d;color:#fecaca}
 .tools3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:16px}
 .tools3 button{font-weight:800;padding:16px 6px;font-size:15px;margin:0}
 .recap{text-align:center;padding-top:28px}
@@ -161,6 +166,7 @@ td.c{text-align:center;font-weight:800}
     <button class="gfor" onclick="goalFor()">GOAL FOR</button>
     <button class="gag" onclick="goalAgainst()">Goal Against</button>
   </div>
+  <div id="fxGrid"></div>
   <div id="rwGrid"></div>
   <div class="tools3">
     <button class="chk" onclick="openChecklist()">✓ Checklist</button>
@@ -302,11 +308,39 @@ const BADGES=[
   {icon:'🧠',name:'Playmaker',test:c=>(c['Good pass']||0)+(c['Give and go / 1-2']||0)>=3||c._assist},
   {icon:'🦁',name:'Brave',test:c=>(c['Beat a defender']||0)+(c['1v1 take-on']||0)+(c['Weak foot']||0)+(c['Took free kick / PK']||0)>=3},
   {icon:'⚡',name:'Game Ready',test:c=>c['Warm-ups at game speed']&&c['Packed own bag']},
-  {icon:'🙌',name:'Team First',test:c=>c['Celebrated with team']}
+  {icon:'🙌',name:'Team First',test:c=>c['Celebrated with team']},
+  {icon:'🎯',name:'Locked In',test:c=>(c._focus||0)>=3}
 ];
 const PHASES=['pre','h1','ht','h2','ft'];
 const PHASE_BTN={pre:'Kickoff',h1:'Half Time',ht:'2nd Half',h2:'Full Time',ft:'Game over · Summary'};
 const PHASE_LABEL={h1:'Kickoff',ht:'Half Time',h2:'2nd Half',ft:'Full Time'};
+
+/* ---------- IDP (coach plan) ----------
+   Focus buttons come from ../idp.json, the same file the film pipeline reads.
+   Edit idp.json in the repo and every phone picks it up the next time it's online. */
+const IKEY='gametag_idp';
+let IDP=null;try{IDP=JSON.parse(localStorage.getItem(IKEY));}catch(e){}
+function loadIDP(){
+  fetch('../idp.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
+    if(!j||!j.kids)return;IDP=j;try{localStorage.setItem(IKEY,JSON.stringify(j));}catch(e){}
+    if(cur&&!document.getElementById('game').classList.contains('hidden'))renderFocus();
+  }).catch(()=>{});
+}
+function focusItems(kid){const k=IDP&&IDP.kids&&IDP.kids[kid];return k?(k.focus||[]).concat(k.strength||[]):[];}
+function renderFocus(){
+  const el=document.getElementById('fxGrid'),k=IDP&&IDP.kids&&IDP.kids[cur.kid];
+  if(!k){el.innerHTML='';return;}
+  const items=focusItems(cur.kid);
+  if(!items.length){el.innerHTML=`<div class="sec">🎯 Focus</div><p class="muted">${esc(k.status||'No coach plan yet')}</p>`;return;}
+  el.innerHTML=`<div class="sec">🎯 Focus · ${esc(k.role||'coach plan')}</div>`+
+    items.filter(f=>f.graded).map(f=>`<div class="fx"><span>${esc(f.name)}</span><button class="ok" onclick="focusTap('${esc(f.id)}','good')">✓</button><button class="no" onclick="focusTap('${esc(f.id)}','work')">✗</button></div>`).join('')+
+    `<div class="rw">${items.filter(f=>!f.graded).map(f=>`<button class="s-Focus" onclick="focusTap('${esc(f.id)}','good')">${f.film?'🎬 ':''}${esc(f.name)}</button>`).join('')}</div>`;
+}
+function focusTap(id,result){
+  const f=focusItems(cur.kid).find(x=>x.id===id);if(!f)return;
+  addTag({type:'focus',action:f.name,focus_id:f.id,bucket:f.bucket||'',result,film:!!f.film,pts:result==='good'?(+f.pts||0):0});
+  toast(`🎯 ${f.name} ${result==='good'?'✓':'✗'}`);
+}
 
 let db=load(); let cur=null; let pickedKid=null; let tick=null; let wake=null; let summaryFrom='home';
 
@@ -547,6 +581,7 @@ function openGame(id){
     return items.length?`<div class="sec">${SEC_LABEL[s]}</div><div class="rw">${items.map(([r,i])=>
       `<button class="s-${s}" onclick="rwTap(${i})">${r.film?'🎬 ':''}${esc(r.name)}</button>`).join('')}</div>`:'';
   }).join('');
+  renderFocus();loadIDP();
   go('game');renderGame();
   clearInterval(tick);tick=setInterval(renderClock,500);
   requestWake();
@@ -607,6 +642,7 @@ function tagLabel(t){
   if(t.type==='goal_against')return 'Goal against';
   if(t.type==='flag')return '⚑ '+(t.note||'Flag');
   if(t.type==='reward')return (t.film?'🎬 ':'★ ')+t.action;
+  if(t.type==='focus')return '🎯 '+t.action+(t.result==='work'?' ✗':' ✓');
   return `${t.action} ${t.result==='good'?'✓':'✗'}`;
 }
 function addTag(o,useLook=true){
@@ -660,13 +696,14 @@ function rwCounts(g){
   const c={};
   g.tags.forEach(t=>{
     if(t.type==='reward')c[t.action]=(c[t.action]||0)+1;
+    if(t.type==='focus'&&t.result==='good')c._focus=(c._focus||0)+1;
     if(t.type==='goal_for'){if(t.scorer===g.kid)c._goal=(c._goal||0)+1;if(t.assist===g.kid)c._assist=(c._assist||0)+1;}
   });
   return c;
 }
 function gamePoints(g){
   const c=rwCounts(g);let p=0;
-  g.tags.forEach(t=>{if(t.type==='reward')p+=(+t.pts||0);});
+  g.tags.forEach(t=>{if(t.type==='reward'||t.type==='focus')p+=(+t.pts||0);});
   return p+(c._goal||0)*db.settings.goalPts+(c._assist||0)*db.settings.assistPts;
 }
 function badgesFor(g){const c=rwCounts(g);return BADGES.filter(b=>b.test(c));}
@@ -678,7 +715,12 @@ function renderRewards(g){
     .concat(c._assist?[`<tr><td>Assist</td><td class="c">${c._assist}</td></tr>`]:[]).join('');
   return `<h2>Badges</h2><div class="card badges">${badgeHtml(badgesFor(g))}</div>
     <h2>Points <span class="muted" style="text-transform:none">(parent only)</span></h2>
-    <div class="card"><div style="font-size:28px;font-weight:800">★ ${gamePoints(g)}</div>${rows?`<table>${rows}</table>`:''}</div>`;
+    <div class="card"><div style="font-size:28px;font-weight:800">★ ${gamePoints(g)}</div>${rows?`<table>${rows}</table>`:''}</div>${focusHtml(g)}`;
+}
+function focusHtml(g){   // parent only: good vs work-on per focus item
+  const fs={};g.tags.filter(t=>t.type==='focus').forEach(t=>{const o=fs[t.action]=fs[t.action]||{g:0,w:0};t.result==='work'?o.w++:o.g++;});
+  const r=Object.keys(fs).map(k=>`<tr><td>${esc(k)}</td><td class="c">✓${fs[k].g} ✗${fs[k].w}</td></tr>`).join('');
+  return r?`<h2>Focus <span class="muted" style="text-transform:none">(parent only)</span></h2><div class="card"><table>${r}</table></div>`:'';
 }
 function showRewards(){
   document.getElementById('rwSeason').innerHTML=KIDS.map(k=>{
@@ -848,7 +890,7 @@ function renderChapters(){
   const g=cur;const off=parseClock(document.getElementById('ytOffset').value);
   const k=phaseTime(g,'h1');
   if(!k){document.getElementById('ytOut').value='Kickoff was never tapped.';document.getElementById('wbOut').value='Kickoff was never tapped.';return;}
-  const film=g.tags.filter(t=>(t.type==='reward'&&t.film)||(t.type==='action'&&t.result==='good')||t.type==='flag'||
+  const film=g.tags.filter(t=>(t.type==='reward'&&t.film)||t.type==='focus'||(t.type==='action'&&t.result==='good')||t.type==='flag'||
     (t.type==='goal_for'&&(t.scorer===g.kid||t.assist===g.kid))).sort((a,b)=>a.wall-b.wall);
   document.getElementById('wbOut').value=film.length?film.map(t=>`${fmt(off+(t.wall-k)/1000)} ${tagLabel(t)}`).join('\n'):'Nothing tagged for watchback.';
   let f=0,a=0;const lines=['0:00 Pre-game'];
@@ -878,12 +920,12 @@ function deleteGame(){
 function slug(g){const d=new Date(gameDate(g));return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}_${g.kid}_vs_${(g.opp||'opp').replace(/[^a-z0-9]+/gi,'-')}`;}
 function csvCell(v){v=v==null?'':String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
 function buildCSV(g){
-  const head=['game_id','kid','opponent','event','tag_id','type','action','result','scorer','assist','note','half','game_clock','game_clock_sec','sec_from_kickoff','wall_time_iso','local_time','lookback_sec','points','film','reward_when'];
+  const head=['game_id','kid','opponent','event','tag_id','type','action','result','scorer','assist','note','half','game_clock','game_clock_sec','sec_from_kickoff','wall_time_iso','local_time','lookback_sec','points','film','reward_when','focus_id','bucket'];
   const rows=g.tags.map(t=>{
     const c=gameClock(g,t.wall),sk=sinceKick(g,t.wall);
     return [g.id,g.kid,g.opp,g.event,t.id,t.type==='phase'?'phase_'+t.phase:t.type,t.action||'',t.result||'',t.scorer||'',t.assist||'',t.note||'',
       halfOf(g,t.wall),c==null?'':fmt(c),c==null?'':Math.round(c),sk==null?'':Math.round(sk),
-      new Date(t.wall).toISOString(),new Date(t.wall).toLocaleTimeString(),t.type==='phase'||t.when==='once'?0:g.look,t.pts??'',t.film?'1':'',t.when||''].map(csvCell).join(',');
+      new Date(t.wall).toISOString(),new Date(t.wall).toLocaleTimeString(),t.type==='phase'||t.when==='once'?0:g.look,t.pts??'',t.film?'1':'',t.when||'',t.focus_id||'',t.bucket||''].map(csvCell).join(',');
   });
   return [head.join(','),...rows].join('\n');
 }
@@ -922,6 +964,7 @@ function tagsFromCSV(text){
     if(r.action)t.action=r.action;if(r.result)t.result=r.result;
     if(r.scorer)t.scorer=r.scorer;if(r.assist)t.assist=r.assist;if(r.note)t.note=r.note;
     if(r.points)t.pts=+r.points;if(r.film==='1')t.film=true;if(r.reward_when)t.when=r.reward_when;
+    if(r.focus_id)t.focus_id=r.focus_id;if(r.bucket)t.bucket=r.bucket;
     return t;
   }).filter(Boolean);
 }
@@ -951,6 +994,7 @@ function mergeTags(g,incoming){
        g.tags.some(x=>x.type===t.type&&Math.abs(x.wall-t.wall)<NEAR)){skipped++;return;}
     if(t.type==='reward'&&g.tags.some(x=>x.type==='reward'&&x.action===t.action&&
        (t.when==='once'||Math.abs(x.wall-t.wall)<NEAR))){skipped++;return;}   // same reward on both phones
+    if(t.type==='focus'&&g.tags.some(x=>x.type==='focus'&&x.action===t.action&&x.result===t.result&&Math.abs(x.wall-t.wall)<NEAR)){skipped++;return;}
     if(t.type==='action'&&t.action&&!g.actions.includes(t.action))g.actions.push(t.action);
     t.kid=g.kid;t.imported=true;g.tags.push(t);ids.add(t.id);added++;
   });
@@ -994,7 +1038,7 @@ function saveSettings(){
 /* ---------- boot ---------- */
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
-go('home');renderSyncLine();
+go('home');renderSyncLine();loadIDP();
 (function(){   // invite link: .../gametag/#join=CODE
   const m=location.hash.match(/^#join=([A-Za-z0-9_-]{20,})$/);
   if(m){history.replaceState(null,'',location.pathname);
